@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { MESSAGES } = require('../src/constants');
 
 const authMiddleware = (req, res, next) => {
     let token;
@@ -12,9 +13,8 @@ const authMiddleware = (req, res, next) => {
 
             const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-
             if (decoded.email !== process.env.ADMIN_EMAIL) {
-                return res.status(401).json({ message: 'Not authorized as admin' });
+                return res.status(401).json({ message: MESSAGES.NOT_AUTHORIZED });
             }
 
             req.user = decoded;

@@ -1,86 +1,83 @@
-const db = require('../database/db')
+const db = require('../src/database');
+const { TOKEN_PREFIX, TOKEN_LENGTH, MESSAGES } = require('../src/constants');
 
-const createPatient = (req, res) => {
-    const { name, age, gender, mobile, address, department } = req.body
+function createPatient(req, res) {
+    const name = req.body.name;
+    const age = req.body.age;
+    const gender = req.body.gender;
+    const mobile = req.body.mobile;
+    const address = req.body.address;
+    const department = req.body.department;
 
-    const token = "P" + Math.floor(1000 + Math.random() * 9000)
+    // Generate token step-by-step
+    const randomNumber = Math.floor(100 + Math.random() * 900); // 3 digit number
+    const token = TOKEN_PREFIX + "-" + randomNumber;
 
-    const created_at = new Date().toISOString()
+    const created_at = new Date().toISOString();
 
-    // const created_at = isoString.slice(0, 10)
+    const sql = "INSERT INTO patients (name, age, gender, mobile, address, department, token, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    const params = [name, age, gender, mobile, address, department, token, created_at];
 
-    db.run(`
-        INSERT INTO patients(
-        name,
-        age,
-        gender,
-        mobile,
-        address,
-        department,
-        token,
-        created_at
-        )
-        
-        VALUES(?,?,?,?,?,?,?,?)`,
-
-        [name, age, gender, mobile, address, department, token, created_at],
-
-        function (err) {
-            if (err) {
-                console.log(err)
-                return res.status(500).json({
-                    message: "Err in Patient save.."
-                })
-            }
-            res.status(201).json({
-                id: this.lastID,
-                name, department, token, created_at,
-                message: "Patient Saved"
-            })
+    db.run(sql, params, function (err) {
+        if (err) {
+            console.error('Error saving patient:', err.message);
+            return res.status(500).json({
+                message: MESSAGES.PATIENT_SAVE_ERROR
+            });
         }
-    )
+        res.status(201).json({
+            id: this.lastID,
+            name: name,
+            department: department,
+            token: token,
+            created_at: created_at,
+            message: MESSAGES.PATIENT_SAVED
+        });
+    });
 }
 
-const fetchPatient = (req, res) => {
-    db.get(
-        `SELECT * FROM patients WHERE id=?`,
-        [req.params.id],
-        (err, data) => {
-            if (err) {
-                console.log(err)
-                return res.status(500).json({
-                    message: 'Err in Patient fetch'
-                })
-            }
-            res.json(data)
+function fetchPatient(req, res) {
+    const id = req.params.id;
+    const sql = "SELECT * FROM patients WHERE id = ?";
+
+    db.get(sql, [id], function (err, data) {
+        if (err) {
+            console.error('Error fetching patient:', err.message);
+            return res.status(500).json({
+                message: MESSAGES.PATIENT_FETCH_ERROR
+            });
         }
-    )
+        res.json(data);
+    });
 }
 
-
-const admin_fetchPatient = (req, res) => {
-
-    const search = req.query.search
-
-    let query = `SELECT * FROM patients`
-
-    let values = []
-
-    if (search) {
-        query = `SELECT * FROM patients WHERE name LIKE ?`
-        values = [`%${search}%`]
+function admin_fetchPatient(req, res) {
+    let search = '';
+    if (req.query.search) {
+        search = req.query.search;
     }
 
-    db.all(
-        query,
-        values,
-        (err, data) => {
-            if (err) {
-                return res.status(500).json({ message: 'Error fetching patients' })
-            }
-            res.json(data)
+    let sql = "SELECT * FROM patients";
+    let params = [];
+
+    if (search !== '') {
+        sql = "SELECT * FROM patients WHERE name LIKE ?";
+        params = ["%" + search + "%"];
+    }
+
+    db.all(sql, params, function (err, data) {
+        if (err) {
+            console.error('Error fetching patients:', err.message);
+            return res.status(500).json({ 
+                message: MESSAGES.PATIENT_FETCH_ERROR 
+            });
         }
-    )
+        res.json(data);
+    });
 }
 
-module.exports = { createPatient, fetchPatient, admin_fetchPatient } 
+module.exports = { 
+    createPatient: createPatient, 
+    fetchPatient: fetchPatient, 
+    admin_fetchPatient: admin_fetchPatient 
+};
